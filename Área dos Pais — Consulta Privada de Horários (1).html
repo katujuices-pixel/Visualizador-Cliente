@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Área dos Pais — Consulta Privada de Horários</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <style>
+        /* Design Tokens: Vermelho Vinho Profundo, Linho Quente & Ouro Queimado */
+        :root {
+            --bg-page: #E6DDD9;
+            --bg-surface: #F4ECE8;
+            --bg-surface-alt: #EDE2DD;
+            --bg-cell-empty: #F0E6E1;
+            --wine-dark: #481623;
+            --wine: #5B1F2E;
+            --wine-mid: #7A2B3D;
+            --gold: #C8923A;
+            --champagne: #EFE3CE;
+            --ink: #2A161A;
+            --muted: #5F4348;
+            --border: #CEBDB6;
+        }
+
+        html, body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-page);
+            color: var(--ink);
+            scroll-behavior: smooth;
+        }
+
+        .custom-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #DDD0CA; border-radius: 999px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: var(--wine-mid); border-radius: 999px; }
+
+        .timetable {
+            width: 100%;
+            min-width: 920px;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+        .timetable th {
+            background-color: var(--wine);
+            color: #F8EFEA;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 11px 8px;
+            border: 1px solid var(--wine-dark);
+            text-align: center;
+        }
+        .timetable th.time-col-header {
+            width: 80px;
+            background-color: var(--wine-dark);
+        }
+        .timetable th.is-today {
+            background-color: var(--gold);
+            color: #2A161A;
+            border-color: #9E6E22;
+        }
+        .timetable td {
+            border: 1px solid var(--border);
+            height: 60px;
+            padding: 3px;
+            vertical-align: top;
+            background-color: var(--bg-cell-empty);
+        }
+        .timetable td.time-label {
+            background-color: #E3D6D0;
+            color: var(--wine-dark);
+            font-size: 12px;
+            font-weight: 800;
+            text-align: center;
+            vertical-align: middle;
+        }
+        .timetable td.is-today-cell { background-color: var(--champagne); }
+
+        .class-block {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-height: 52px;
+            color: #FBF6F3;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 3px 10px rgba(42, 22, 26, 0.22);
+        }
+        .class-block-header {
+            padding: 3px 7px;
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            text-align: center;
+            border-bottom: 1px solid rgba(255,255,255,0.16);
+        }
+
+        .theme-vinho { background: linear-gradient(180deg, #6B2335 0%, #7E2D41 100%); border: 1px solid #481623; }
+        .theme-vinho .class-block-header { background-color: #481623; }
+        .theme-terracota { background: linear-gradient(180deg, #9B4B36 0%, #B05841 100%); border: 1px solid #753423; }
+        .theme-terracota .class-block-header { background-color: #753423; }
+        .theme-ameixa { background: linear-gradient(180deg, #56324E 0%, #6A3E60 100%); border: 1px solid #3D2137; }
+        .theme-ameixa .class-block-header { background-color: #3D2137; }
+        .theme-ouro { background: linear-gradient(180deg, #A97524 0%, #C28A32 100%); border: 1px solid #825818; }
+        .theme-ouro .class-block-header { background-color: #825818; }
+
+        .fade-in { animation: fadeIn 0.18s ease-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media print {
+            body { background: #FFFFFF !important; color: #111 !important; }
+            header, .no-print, #toast-box { display: none !important; }
+            .timetable { min-width: 100% !important; }
+            .class-block, .timetable th, .timetable td.time-label {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Cabeçalho exclusivo dos Pais -->
+    <header class="sticky top-0 z-40 bg-[#481623] text-[#F8EFEA] shadow-lg border-b border-[#6B2335]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-[#C8923A] text-[#2A161A] flex items-center justify-center font-extrabold text-lg shadow-sm shrink-0">
+                🔒
+            </div>
+            <div>
+                <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight">
+                    Área Privada dos Pais
+                </h1>
+                <p class="text-xs text-[#DFC8CC] leading-tight mt-0.5">
+                    Consulte exclusivamente o horário e as atividades do seu filho(a)
+                </p>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+
+        <!-- Gate de Privacidade (sem login e sem listar nomes de outros alunos) -->
+        <section id="client-gate" class="fade-in max-w-xl mx-auto bg-[#F4ECE8] rounded-2xl border border-[#CEBDB6] p-6 shadow-sm space-y-5">
+            <div class="text-center space-y-1.5">
+                <div class="w-12 h-12 rounded-2xl bg-[#5B1F2E] text-[#F8EFEA] flex items-center justify-center text-xl mx-auto shadow-sm">
+                    🔒
+                </div>
+                <h2 class="text-lg font-extrabold text-[#2A161A]">Consultar Horário do Aluno</h2>
+                <p class="text-xs text-[#5F4348] max-w-md mx-auto">
+                    Para proteger a privacidade de todos os alunos, nenhum nome é listado aqui. Informe a <strong>Chave de Acesso</strong> ou o <strong>Nome do Filho + Responsável</strong>.
+                </p>
+            </div>
+
+            <div id="client-auth-error" class="hidden bg-[#F3D8DC] border border-[#C98591] text-[#5B1F2E] text-xs font-bold px-4 py-2.5 rounded-xl text-center">
+                Dados não encontrados. Verifique a chave ou os nomes informados e tente novamente.
+            </div>
+
+            <form id="form-access-key" class="space-y-3 bg-[#EDE2DD] p-4 rounded-xl border border-[#CEBDB6]">
+                <label for="input-access-key" class="block text-xs font-bold text-[#481623]">Opção 1: Chave de Acesso</label>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input id="input-access-key" type="text" autocomplete="off" placeholder="Ex.: LUCAS-MARCOS-01"
+                        class="flex-1 px-3 py-2.5 rounded-xl border border-[#CEBDB6] bg-[#F7F0EC] text-sm font-bold text-[#481623] uppercase focus:outline-none focus:border-[#5B1F2E]" />
+                    <button type="submit"
+                        class="px-5 py-2.5 rounded-xl text-xs font-bold bg-[#5B1F2E] hover:bg-[#481623] text-[#F8EFEA] shadow-sm transition cursor-pointer">
+                        Entrar com Chave
+                    </button>
+                </div>
+            </form>
+
+            <div class="flex items-center gap-3 text-[11px] font-bold text-[#7C6065] uppercase">
+                <div class="h-px bg-[#CEBDB6] flex-1"></div>
+                <span>ou</span>
+                <div class="h-px bg-[#CEBDB6] flex-1"></div>
+            </div>
+
+            <form id="form-access-names" class="space-y-3 bg-[#EDE2DD] p-4 rounded-xl border border-[#CEBDB6]">
+                <div class="text-xs font-bold text-[#481623]">Opção 2: Primeiro nome ou nome completo</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="input-child-name" class="block text-[11px] font-bold text-[#5F4348] mb-1">Nome do Filho(a)</label>
+                        <input id="input-child-name" type="text" autocomplete="off" placeholder="Ex.: Lucas"
+                            class="w-full px-3 py-2 rounded-xl border border-[#CEBDB6] bg-[#F7F0EC] text-sm text-[#2A161A] focus:outline-none focus:border-[#5B1F2E]" />
+                    </div>
+                    <div>
+                        <label for="input-parent-name" class="block text-[11px] font-bold text-[#5F4348] mb-1">Nome do Pai / Responsável</label>
+                        <input id="input-parent-name" type="text" autocomplete="off" placeholder="Ex.: Marcos"
+                            class="w-full px-3 py-2 rounded-xl border border-[#CEBDB6] bg-[#F7F0EC] text-sm text-[#2A161A] focus:outline-none focus:border-[#5B1F2E]" />
+                    </div>
+                </div>
+                <button type="submit"
+                    class="w-full py-2.5 rounded-xl text-xs font-bold bg-[#C8923A] hover:bg-[#B07E2C] text-[#2A161A] shadow-sm transition cursor-pointer">
+                    Consultar Horário
+                </button>
+            </form>
+
+            <p id="firebase-config-warning" class="hidden text-[11px] text-center text-[#7A2B3D] bg-[#EFE3CE] border border-[#D4B888] rounded-xl p-2.5">
+                ⚠️ <strong>Configuração pendente:</strong> substitua o objeto <code>defaultFirebaseConfig</code> no código com as chaves do seu projeto Firebase.
+            </p>
+        </section>
+
+        <!-- Resultado exclusivo do aluno (capturado por completo no Print) -->
+        <div id="client-result" class="hidden space-y-5 fade-in">
+            <section class="bg-[#F4ECE8] rounded-2xl border border-[#CEBDB6] p-4 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h2 id="client-student-heading" class="text-base font-extrabold text-[#2A161A]">Horário Semanal</h2>
+                    <p class="text-xs text-[#5F4348]">Visualização exclusiva e privada das aulas cadastradas para este aluno.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 no-print" data-html2canvas-ignore="true">
+                    <button id="btn-print-client" type="button"
+                        class="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#C8923A] hover:bg-[#B07E2C] text-[#2A161A] shadow-sm transition cursor-pointer flex items-center gap-1.5">
+                        <span>📷</span> Print
+                    </button>
+                    <button id="btn-copy-whatsapp" type="button"
+                        class="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#5B1F2E] hover:bg-[#481623] text-[#F8EFEA] shadow-sm transition cursor-pointer">
+                        📋 Copiar p/ WhatsApp
+                    </button>
+                    <button id="btn-print" type="button"
+                        class="px-3 py-2 rounded-xl text-xs font-bold bg-[#EDE2DD] hover:bg-[#E2D3CC] text-[#481623] border border-[#CEBDB6] transition cursor-pointer">
+                        🖨 Imprimir
+                    </button>
+                    <button id="btn-client-logout" type="button"
+                        class="px-3 py-2 rounded-xl text-xs font-bold bg-[#EFE3CE] hover:bg-[#E5D4B6] text-[#5C3D0E] border border-[#D4B888] transition cursor-pointer">
+                        Sair / Trocar
+                    </button>
+                </div>
+            </section>
+
+            <section class="bg-[#F4ECE8] rounded-2xl border border-[#CEBDB6] shadow-sm overflow-hidden">
+                <div class="px-4 py-2.5 bg-[#EDE2DD] border-b border-[#CEBDB6] flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="inline-flex items-center gap-1 bg-[#F4ECE8] border border-[#CEBDB6] rounded-xl p-1 no-print" data-html2canvas-ignore="true">
+                            <button id="btn-client-prev-week" type="button" title="Semana anterior"
+                                class="px-2 py-1 rounded-lg font-extrabold text-[#481623] hover:bg-[#E2D3CC] transition cursor-pointer">
+                                ←
+                            </button>
+                            <span id="client-week-label" class="px-2 font-bold text-[#481623] whitespace-nowrap">
+                                Semana atual
+                            </span>
+                            <button id="btn-client-next-week" type="button" title="Próxima semana"
+                                class="px-2 py-1 rounded-lg font-extrabold text-[#481623] hover:bg-[#E2D3CC] transition cursor-pointer">
+                                →
+                            </button>
+                        </div>
+                        <button id="btn-client-current-week" type="button" data-html2canvas-ignore="true"
+                            class="no-print px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#EFE3CE] hover:bg-[#E5D4B6] text-[#5C3D0E] border border-[#D4B888] transition cursor-pointer">
+                            Hoje
+                        </button>
+                        <span id="client-print-title" class="font-bold text-[#5B1F2E]">Horário Semanal</span>
+                    </div>
+                    <span class="inline-flex items-center gap-1.5 text-[#5F4348] font-medium">
+                        <span class="w-3 h-3 rounded-xs bg-[#EFE3CE] border border-[#C8923A] inline-block"></span>
+                        Hoje: <strong class="today-name-label text-[#7C5313]">—</strong>
+                    </span>
+                </div>
+                <div class="overflow-x-auto custom-scroll">
+                    <table class="timetable">
+                        <thead id="client-thead"></thead>
+                        <tbody id="client-tbody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="bg-[#F4ECE8] rounded-2xl border border-[#CEBDB6] shadow-sm overflow-hidden">
+                <div class="px-4 py-3 bg-[#EDE2DD] border-b border-[#CEBDB6]">
+                    <h3 class="text-sm font-extrabold text-[#2A161A]">Resumo das Atividades</h3>
+                </div>
+                <div class="overflow-x-auto custom-scroll">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-[#E3D6D0] text-[#481623] uppercase text-[11px] font-bold border-b border-[#CEBDB6]">
+                                <th class="py-2.5 px-4">Horário</th>
+                                <th class="py-2.5 px-4">Dia</th>
+                                <th class="py-2.5 px-4">Atividade / Observações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="client-summary-tbody" class="divide-y divide-[#DFD2CC]"></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Toast -->
+    <div id="toast-box"
+        class="fixed bottom-5 right-5 z-50 hidden bg-[#2A161A] text-[#F8EFEA] text-xs font-bold px-4 py-3 rounded-xl shadow-lg border border-[#C8923A]">
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getFirestore, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // =========================================================================
+        // CHAVES DO PROJETO FIREBASE (central-de-metas)
+        // =========================================================================
+        const defaultFirebaseConfig = {
+            apiKey: "AIzaSyBGVf907AzgRWilLrVWpYcHFJ-NtDL9t-k",
+            authDomain: "central-de-metas.firebaseapp.com",
+            projectId: "central-de-metas",
+            storageBucket: "central-de-metas.firebasestorage.app",
+            messagingSenderId: "934644069089",
+            appId: "1:934644069089:web:ad7a2f5fae8a749aa2fda0",
+            measurementId: "G-H3680KTNM1"
+        };
+
+        const COLLECTION_NAME = 'planner_aulas';
+        const isFirebaseConfigured = Boolean(
+            defaultFirebaseConfig.apiKey &&
+            defaultFirebaseConfig.apiKey !== "SUA_API_KEY_AQUI"
+        );
+
+        let db = null;
+        if (isFirebaseConfigured) {
+            const app = initializeApp(defaultFirebaseConfig);
+            db = getFirestore(app);
+        }
+
+        const DAYS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+        const START_HOURS = Array.from({ length: 13 }, (_, i) => 7 + i);
+        const DEFAULT_CLASSES = [
+            {
+                id: 'demo-1', day: 'Segunda', startHour: 9, endHour: 11,
+                student: 'Lucas Silva', parent: 'Marcos Silva', accessKey: 'LUCAS-MARCOS-01',
+                color: 'vinho',
+                activity: 'Controle de sensibilidade — circuito tátil e texturas graduais.',
+                notes: 'Trazer roupa confortável e garrafinha de água.'
+            },
+            {
+                id: 'demo-2', day: 'Quarta', startHour: 9, endHour: 10,
+                student: 'Gabriel Costa', parent: 'Ana Costa', accessKey: 'GABRIEL-ANA-01',
+                color: 'ameixa',
+                activity: 'Oficina de texturas graduais, jogos de foco e relaxamento orientado.',
+                notes: ''
+            }
+        ];
+
+        let classesList = [];
+        let validatedClientKey = null;
+
+        // Controle da semana exibida (sempre alinhada à segunda-feira)
+        function getMondayOfDate(date) {
+            const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+            const day = d.getDay();
+            const diff = day === 0 ? -6 : 1 - day;
+            d.setDate(d.getDate() + diff);
+            return d;
+        }
+        function toIsoDate(d) {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+        function fmtShortDate(d) {
+            return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+        }
+        function addDays(baseDate, offset) {
+            const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+            d.setDate(d.getDate() + offset);
+            return d;
+        }
+        function getWeekLabel(monday) {
+            return `${fmtShortDate(monday)} a ${fmtShortDate(addDays(monday, 6))}`;
+        }
+        const CURRENT_WEEK_START = toIsoDate(getMondayOfDate(new Date()));
+        let selectedWeekStart = CURRENT_WEEK_START;
+        function getSelectedMondayDate() {
+            const [y, m, d] = selectedWeekStart.split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+        function getClassWeekStart(item) {
+            return item.weekStart || CURRENT_WEEK_START;
+        }
+        function fmtHour(h) {
+            return `${String(Number(h)).padStart(2, '0')}:00`;
+        }
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        function normalizeText(str) {
+            return String(str ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase().trim().replace(/\s+/g, ' ');
+        }
+        function normalizeKey(str) {
+            return String(str ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .toUpperCase().trim().replace(/\s+/g, '-');
+        }
+        function getFirstWordClean(str) {
+            const norm = normalizeText(str).replace(/[^a-z0-9\s]/g, '');
+            return (norm.split(' ').filter(Boolean)[0] || 'ALUNO').toUpperCase();
+        }
+        function tokenizeName(str) {
+            const stop = new Set(['da', 'de', 'do', 'das', 'dos', 'e']);
+            return normalizeText(str).replace(/[^a-z0-9\s]/g, '').split(' ').filter(w => w && !stop.has(w));
+        }
+        function nameMatches(typed, stored) {
+            const tt = tokenizeName(typed), st = tokenizeName(stored);
+            if (!tt.length || !st.length || tt[0] !== st[0]) return false;
+            // Se o usuário digitou apenas o primeiro nome OU se no cadastro só existe o primeiro nome, aceita
+            if (tt.length === 1 || st.length === 1) return true;
+            // Caso ambos tenham mais de uma palavra, aceita se todas as palavras digitadas estiverem no cadastro
+            return tt.every(t => st.includes(t));
+        }
+        function getTodayDayName() {
+            return ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'][new Date().getDay()];
+        }
+        function getVisibleHours(list) {
+            if (!list.length) return [...START_HOURS];
+            const minH = Math.max(7, Math.min(19, Math.min(...list.map(c => Number(c.startHour)))));
+            const maxStart = Math.max(minH, Math.min(19, Math.max(...list.map(c => Number(c.endHour))) - 1));
+            const out = [];
+            for (let h = minH; h <= maxStart; h++) out.push(h);
+            return out;
+        }
+        function sortClasses(list) {
+            return [...list].sort((a, b) => {
+                const da = DAYS.indexOf(a.day), db = DAYS.indexOf(b.day);
+                return da !== db ? da - db : Number(a.startHour) - Number(b.startHour);
+            });
+        }
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            box.textContent = msg;
+            box.classList.remove('hidden');
+            clearTimeout(showToast._t);
+            showToast._t = setTimeout(() => box.classList.add('hidden'), 2600);
+        }
+
+        function renderClientView() {
+            const gate = document.getElementById('client-gate');
+            const result = document.getElementById('client-result');
+            const todayName = getTodayDayName();
+            document.querySelectorAll('.today-name-label').forEach(el => { el.textContent = todayName; });
+
+            if (!validatedClientKey) {
+                gate.classList.remove('hidden');
+                result.classList.add('hidden');
+                return;
+            }
+
+            const studentClasses = classesList.filter(c => normalizeKey(c.accessKey) === normalizeKey(validatedClientKey));
+            if (!studentClasses.length) {
+                validatedClientKey = null;
+                gate.classList.remove('hidden');
+                result.classList.add('hidden');
+                return;
+            }
+
+            gate.classList.add('hidden');
+            result.classList.remove('hidden');
+
+            const studentName = studentClasses[0].student;
+            document.getElementById('client-student-heading').textContent = `Horário Semanal — ${studentName}`;
+
+            const visibleHours = getVisibleHours(studentClasses);
+            const rangeStart = fmtHour(visibleHours[0]);
+            const rangeEnd = fmtHour(visibleHours[visibleHours.length - 1] + 1);
+            document.getElementById('client-print-title').textContent = `Horário Semanal — ${studentName} (${rangeStart} às ${rangeEnd})`;
+
+            document.getElementById('client-thead').innerHTML = `
+                <tr>
+                    <th class="time-col-header">Horário</th>
+                    ${DAYS.map(d => `<th class="${d === todayName ? 'is-today' : ''}">${d}${d === todayName ? ' <span class="text-[10px] font-semibold opacity-90">(Hoje)</span>' : ''}</th>`).join('')}
+                </tr>
+            `;
+
+            const occupied = {};
+            DAYS.forEach(d => { occupied[d] = new Set(); });
+            let html = '';
+            visibleHours.forEach(hour => {
+                html += `<tr><td class="time-label">${fmtHour(hour)}</td>`;
+                DAYS.forEach(day => {
+                    if (occupied[day].has(hour)) return;
+                    const match = studentClasses.find(c => c.day === day && Number(c.startHour) === hour);
+                    const isToday = day === todayName;
+                    if (match) {
+                        const start = Number(match.startHour), end = Number(match.endHour);
+                        const span = Math.max(1, end - start);
+                        for (let h = start + 1; h < end; h++) occupied[day].add(h);
+                        html += `
+                            <td rowspan="${span}" class="${isToday ? 'is-today-cell' : ''}">
+                                <div class="class-block theme-${match.color || 'vinho'}">
+                                    <div class="class-block-header">${fmtHour(start)} – ${fmtHour(end)}</div>
+                                    <div class="p-2 flex flex-col justify-center flex-1 text-center space-y-0.5 overflow-hidden">
+                                        <div class="text-xs font-extrabold leading-tight truncate">${escapeHtml(match.student)}</div>
+                                        <div class="text-[10px] opacity-90 leading-snug line-clamp-2">${escapeHtml(match.activity)}</div>
+                                    </div>
+                                </div>
+                            </td>`;
+                    } else {
+                        html += `<td class="${isToday ? 'is-today-cell' : ''}"></td>`;
+                    }
+                });
+                html += `</tr>`;
+            });
+            document.getElementById('client-tbody').innerHTML = html;
+
+            document.getElementById('client-summary-tbody').innerHTML = sortClasses(studentClasses).map(item => `
+                <tr class="hover:bg-[#EDE2DD] transition">
+                    <td class="py-3 px-4 font-extrabold text-[#5B1F2E] whitespace-nowrap">${fmtHour(item.startHour)} – ${fmtHour(item.endHour)}</td>
+                    <td class="py-3 px-4 font-semibold text-[#2A161A] whitespace-nowrap">${escapeHtml(item.day)}</td>
+                    <td class="py-3 px-4">
+                        <div class="text-xs sm:text-sm text-[#2A161A] leading-relaxed">${escapeHtml(item.activity)}</div>
+                        ${item.notes ? `<div class="text-[11px] text-[#5F4348] italic mt-0.5">Obs.: ${escapeHtml(item.notes)}</div>` : ''}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function logoutClient() {
+            validatedClientKey = null;
+            document.getElementById('input-access-key').value = '';
+            document.getElementById('input-child-name').value = '';
+            document.getElementById('input-parent-name').value = '';
+            document.getElementById('client-auth-error').classList.add('hidden');
+            renderClientView();
+        }
+
+        function copyWhatsAppSummary() {
+            if (!validatedClientKey) return;
+            const list = sortClasses(classesList.filter(c => normalizeKey(c.accessKey) === normalizeKey(validatedClientKey)));
+            if (!list.length) return;
+            let text = `📅 *Horário Semanal — ${list[0].student}*\n\n`;
+            list.forEach(item => {
+                text += `• *${item.day} (${fmtHour(item.startHour)} – ${fmtHour(item.endHour)})*\n`;
+                text += `  Atividade: ${item.activity}\n`;
+                if (item.notes) text += `  Obs.: ${item.notes}\n`;
+                text += `\n`;
+            });
+            text += `_Qualquer dúvida, estou à disposição!_`;
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast('Resumo copiado para o WhatsApp!');
+            } catch (e) {
+                showToast('Não foi possível copiar automaticamente.');
+            }
+            document.body.removeChild(ta);
+        }
+
+        async function captureClientPrint() {
+            if (typeof html2canvas !== 'function') return showToast('Biblioteca de print indisponível.');
+            const target = document.getElementById('client-result');
+            const scrollWrapper = target.querySelector('.overflow-x-auto');
+            const prevOverflow = target.style.overflow, prevWidth = target.style.width;
+            const prevWrap = scrollWrapper ? scrollWrapper.style.overflow : '';
+            const match = classesList.find(c => normalizeKey(c.accessKey) === normalizeKey(validatedClientKey));
+            const firstName = match ? getFirstWordClean(match.student).toLowerCase() : 'aluno';
+            showToast('Gerando print...');
+            try {
+                target.style.overflow = 'visible';
+                if (scrollWrapper) {
+                    scrollWrapper.style.overflow = 'visible';
+                    target.style.width = `${Math.max(target.scrollWidth, scrollWrapper.scrollWidth, 960)}px`;
+                }
+                const canvas = await html2canvas(target, { scale: 2, backgroundColor: '#E6DDD9', useCORS: true, logging: false });
+                const link = document.createElement('a');
+                link.download = `print-horario-${firstName}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                showToast('Print salvo!');
+            } catch (err) {
+                console.error(err);
+                showToast('Não foi possível gerar o print.');
+            } finally {
+                target.style.overflow = prevOverflow;
+                target.style.width = prevWidth;
+                if (scrollWrapper) scrollWrapper.style.overflow = prevWrap;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('firebase-config-warning').classList.toggle('hidden', isFirebaseConfigured);
+
+            if (isFirebaseConfigured && db) {
+                onSnapshot(
+                    collection(db, COLLECTION_NAME),
+                    (snapshot) => {
+                        const docs = [];
+                        snapshot.forEach(d => docs.push({ id: d.id, ...d.data() }));
+                        classesList = docs;
+                        if (validatedClientKey) renderClientView();
+                    },
+                    (err) => {
+                        console.error('Erro ao consultar planner_aulas:', err);
+                        showToast('Erro ao carregar horários.');
+                    }
+                );
+            } else {
+                classesList = JSON.parse(JSON.stringify(DEFAULT_CLASSES));
+            }
+
+            document.getElementById('form-access-key').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const errBox = document.getElementById('client-auth-error');
+                errBox.classList.add('hidden');
+                const typed = normalizeKey(document.getElementById('input-access-key').value);
+                const match = typed && classesList.find(c => normalizeKey(c.accessKey) === typed);
+                if (!match) return errBox.classList.remove('hidden');
+                validatedClientKey = match.accessKey;
+                renderClientView();
+            });
+
+            document.getElementById('form-access-names').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const errBox = document.getElementById('client-auth-error');
+                errBox.classList.add('hidden');
+                const child = document.getElementById('input-child-name').value;
+                const parent = document.getElementById('input-parent-name').value;
+                if (!normalizeText(child) || !normalizeText(parent)) return errBox.classList.remove('hidden');
+                const match = classesList.find(c => nameMatches(child, c.student) && nameMatches(parent, c.parent));
+                if (!match) return errBox.classList.remove('hidden');
+                validatedClientKey = match.accessKey;
+                renderClientView();
+            });
+
+            document.getElementById('btn-client-logout').addEventListener('click', logoutClient);
+            document.getElementById('btn-client-prev-week').addEventListener('click', () => {
+                selectedWeekStart = toIsoDate(addDays(getSelectedMondayDate(), -7));
+                renderClientView();
+            });
+            document.getElementById('btn-client-next-week').addEventListener('click', () => {
+                selectedWeekStart = toIsoDate(addDays(getSelectedMondayDate(), 7));
+                renderClientView();
+            });
+            document.getElementById('btn-client-current-week').addEventListener('click', () => {
+                selectedWeekStart = CURRENT_WEEK_START;
+                renderClientView();
+            });
+            document.getElementById('btn-print-client').addEventListener('click', captureClientPrint);
+            document.getElementById('btn-copy-whatsapp').addEventListener('click', copyWhatsAppSummary);
+            document.getElementById('btn-print').addEventListener('click', () => window.print());
+        });
+    </script>
+</body>
+</html>
